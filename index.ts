@@ -36,6 +36,28 @@ async function saveScreenshot(
   return filepath;
 }
 
+// Playwright code to wait for streaming to complete and extract the response
+const EXTRACT_RESPONSE_CODE = `
+  // Wait for the stop streaming button to disappear (indicating response is complete)
+  const stopButton = page.locator('button[aria-label="Stop streaming"]');
+  
+  // Wait up to 120 seconds for streaming to complete
+  try {
+    await stopButton.waitFor({ state: 'hidden', timeout: 120000 });
+  } catch (e) {
+    // Button might already be hidden, that's fine
+  }
+  
+  // Small delay to ensure DOM is fully updated
+  await page.waitForTimeout(500);
+  
+  // Extract the assistant's response
+  const el = await page.$('div[data-message-author-role="assistant"]');
+  const text = el ? await el.textContent() : null;
+  
+  return { text };
+`;
+
 async function main() {
   if (!KERNEL_API_KEY) {
     console.error("Error: KERNEL_API_KEY environment variable is required");
@@ -120,8 +142,8 @@ async function main() {
 
     await saveScreenshot(client, sessionId, "05-after-input-click");
 
-    // Step 5: Type a query
-    const query = "What is the capital of France?";
+    // Step 5: Type a query (long query that requires waiting)
+    const query = "Give me a 500 word summary of War and Peace";
     console.log(`Typing query: "${query}"`);
     await client.browsers.computer.typeText(sessionId, { text: query });
     await sleep(1000);
@@ -148,11 +170,27 @@ async function main() {
 
     await saveScreenshot(client, sessionId, "08-after-send-click");
 
-    // Wait for response
-    console.log("Waiting for ChatGPT response...");
-    await sleep(15000);
+    // Step 8: Use Playwright to wait for streaming to complete and extract response
+    console.log("Waiting for ChatGPT to finish streaming response...");
+    const playwrightResult = await client.browsers.playwright.execute(sessionId, {
+      code: EXTRACT_RESPONSE_CODE,
+      timeout_sec: 180, // 3 minutes max for long responses
+    });
 
-    await saveScreenshot(client, sessionId, "09-response");
+    await saveScreenshot(client, sessionId, "09-response-complete");
+
+    if (playwrightResult.success && playwrightResult.result) {
+      const result = playwrightResult.result as { text: string | null };
+      if (result.text) {
+        console.log("\n--- ChatGPT Response ---");
+        console.log(result.text);
+        console.log("--- End Response ---\n");
+      } else {
+        console.log("No response text found");
+      }
+    } else {
+      console.error("Failed to extract response:", playwrightResult.error);
+    }
 
     // Stop the replay recording
     console.log("Stopping replay recording...");
