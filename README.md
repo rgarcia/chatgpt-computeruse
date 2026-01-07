@@ -35,7 +35,3 @@ Screenshots are saved to the `./screenshots` directory.
 The Kernel computer control API uses screen/display coordinates that include the browser chrome (tabs, address bar, etc.). When determining where to click, it's often easier to work with viewport coordinates and then apply an offset.
 
 Based on testing, there is approximately an 87 pixel Y-offset between viewport and screen coordinates. The `viewportToScreen()` helper function handles this conversion.
-
-## No Bot Detection
-
-The script uses Kernel's stealth mode browser, which successfully bypasses ChatGPT's bot detection mechanisms. No CAPTCHA or login requirements were encountered during testing.
