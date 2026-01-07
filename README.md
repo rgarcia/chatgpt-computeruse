@@ -1,12 +1,11 @@
 # ChatGPT Scraper
 
-A TypeScript script that uses the Kernel SDK to automate browser interactions with ChatGPT using computer controls (mouse clicks, keyboard input, and screenshots).
+A TypeScript script that uses the Kernel SDK to automate browser interactions with ChatGPT using computer controls (mouse clicks, keyboard input) and Playwright for response extraction.
 
 ## Prerequisites
 
 - [Bun](https://bun.sh/) runtime
 - A Kernel API key (set as `KERNEL_API_KEY` environment variable)
-- The `mouse-coordinates` browser extension uploaded to your Kernel account
 
 ## Installation
 
@@ -23,19 +22,17 @@ KERNEL_API_KEY=your_api_key bun run index.ts
 ## How it works
 
 1. Creates a browser session with stealth mode and a 5-minute inactivity timeout
-2. Loads the mouse-coordinates extension for debugging coordinate positions
-3. Closes the extension's "thank you" tab
-4. Navigates to chatgpt.com
-5. Clicks on the input field and types a query
-6. Clicks on the "Search" option to enable web search
-7. Clicks the send button to submit the query
-8. Waits for and captures the response
+2. Navigates to chatgpt.com
+3. Clicks on the input field and types a query
+4. Clicks on the "Search" option to enable web search
+5. Clicks the send button to submit the query
+6. Uses Playwright to wait for streaming to complete and extract the response
 
 Screenshots are saved to the `./screenshots` directory.
 
 ## Coordinate System Notes
 
-The mouse coordinates extension displays coordinates relative to the browser viewport (page content area), but the Kernel computer control API uses screen/display coordinates that include the browser chrome (tabs, address bar, etc.).
+The Kernel computer control API uses screen/display coordinates that include the browser chrome (tabs, address bar, etc.). When determining where to click, it's often easier to work with viewport coordinates and then apply an offset.
 
 Based on testing, there is approximately an 87 pixel Y-offset between viewport and screen coordinates. The `viewportToScreen()` helper function handles this conversion.
 

@@ -6,12 +6,12 @@ import * as path from "path";
 const KERNEL_API_KEY = process.env.KERNEL_API_KEY;
 const BROWSER_TIMEOUT_SECONDS = 300; // 5 minutes
 const SCREENSHOT_DIR = "./screenshots";
-const MOUSE_COORDINATES_EXTENSION = "mouse-coordinates";
 
-// The mouse coordinates extension displays coordinates relative to the browser viewport,
-// but the Kernel API uses screen/display coordinates. Based on observed behavior:
-// When we click at screen y=362, the extension shows viewport y=275
-// So the offset is: 362 - 275 = 87 pixels
+// The Kernel computer control API uses screen/display coordinates, but when figuring out
+// where to click it's often easier to use browser viewport coordinates. This offset accounts
+// for the browser chrome (tabs, address bar, etc.) height.
+// Tip: The "Mouse Coordinates" Chrome extension is useful for determining viewport coordinates:
+// https://chromewebstore.google.com/detail/mouse-coordinates/ololmadlpnbbagpkjhdomclggmfomhdg
 const VIEWPORT_Y_OFFSET = 87;
 
 // Helper to sleep
@@ -77,13 +77,12 @@ async function main() {
   let sessionId: string | null = null;
 
   try {
-    // Step 1: Create browser with stealth mode, 5-minute timeout, and mouse coordinates extension
+    // Step 1: Create browser with stealth mode and 5-minute timeout
     console.log("Creating browser session...");
     const browser = await client.browsers.create({
       stealth: true,
       timeout_seconds: BROWSER_TIMEOUT_SECONDS,
       viewport: { width: 1920, height: 1080 },
-      extensions: [{ name: MOUSE_COORDINATES_EXTENSION }],
     });
 
     sessionId = browser.session_id;
@@ -102,16 +101,7 @@ async function main() {
 
     await saveScreenshot(client, sessionId, "01-initial");
 
-    // Step 2: Close the extension tab using Ctrl+W
-    console.log("Closing extension tab...");
-    await client.browsers.computer.pressKey(sessionId, {
-      keys: ["ctrl+w"],
-    });
-    await sleep(1000);
-
-    await saveScreenshot(client, sessionId, "02-extension-tab-closed");
-
-    // Step 3: Navigate to chatgpt.com using address bar
+    // Step 2: Navigate to chatgpt.com using address bar
     // Address bar is in browser chrome, around screen y=33
     console.log("Navigating to chatgpt.com...");
     await client.browsers.computer.clickMouse(sessionId, { x: 500, y: 33 });
@@ -122,7 +112,7 @@ async function main() {
     });
     await sleep(500);
 
-    await saveScreenshot(client, sessionId, "03-url-typed");
+    await saveScreenshot(client, sessionId, "02-url-typed");
 
     await client.browsers.computer.pressKey(sessionId, { keys: ["Return"] });
 
@@ -130,9 +120,9 @@ async function main() {
     console.log("Waiting for ChatGPT to load...");
     await sleep(6000);
 
-    await saveScreenshot(client, sessionId, "04-chatgpt-loaded");
+    await saveScreenshot(client, sessionId, "03-chatgpt-loaded");
 
-    // Step 4: Click on the input field
+    // Step 3: Click on the input field
     // Viewport coordinates for input field: approximately x=512, y=282
     console.log("Clicking on input field...");
     const inputPos = viewportToScreen(512, 282);
@@ -140,44 +130,44 @@ async function main() {
     await client.browsers.computer.clickMouse(sessionId, inputPos);
     await sleep(1000);
 
-    await saveScreenshot(client, sessionId, "05-after-input-click");
+    await saveScreenshot(client, sessionId, "04-after-input-click");
 
-    // Step 5: Type a query (long query that requires waiting)
+    // Step 4: Type a query (long query that requires waiting)
     const query = "Give me a 500 word summary of War and Peace";
     console.log(`Typing query: "${query}"`);
     await client.browsers.computer.typeText(sessionId, { text: query });
     await sleep(1000);
 
-    await saveScreenshot(client, sessionId, "06-query-typed");
+    await saveScreenshot(client, sessionId, "05-query-typed");
 
-    // Step 6: Click on the "Search" option to enable web search
-    // Viewport coordinates from extension: x=733, y=488
+    // Step 5: Click on the "Search" option to enable web search
+    // Viewport coordinates: x=733, y=488
     console.log("Clicking on Search option to enable web search...");
     const searchPos = viewportToScreen(733, 488);
     console.log(`  Search button screen coordinates: x=${searchPos.x}, y=${searchPos.y}`);
     await client.browsers.computer.clickMouse(sessionId, searchPos);
     await sleep(1000);
 
-    await saveScreenshot(client, sessionId, "07-after-search-click");
+    await saveScreenshot(client, sessionId, "06-after-search-click");
 
-    // Step 7: Click on send button using coordinates
-    // Viewport coordinates from extension: x=1316, y=489
+    // Step 6: Click on send button using coordinates
+    // Viewport coordinates: x=1316, y=489
     console.log("Clicking send button...");
     const sendPos = viewportToScreen(1316, 489);
     console.log(`  Send button screen coordinates: x=${sendPos.x}, y=${sendPos.y}`);
     await client.browsers.computer.clickMouse(sessionId, sendPos);
     await sleep(1000);
 
-    await saveScreenshot(client, sessionId, "08-after-send-click");
+    await saveScreenshot(client, sessionId, "07-after-send-click");
 
-    // Step 8: Use Playwright to wait for streaming to complete and extract response
+    // Step 7: Use Playwright to wait for streaming to complete and extract response
     console.log("Waiting for ChatGPT to finish streaming response...");
     const playwrightResult = await client.browsers.playwright.execute(sessionId, {
       code: EXTRACT_RESPONSE_CODE,
       timeout_sec: 180, // 3 minutes max for long responses
     });
 
-    await saveScreenshot(client, sessionId, "09-response-complete");
+    await saveScreenshot(client, sessionId, "08-response-complete");
 
     if (playwrightResult.success && playwrightResult.result) {
       const result = playwrightResult.result as { text: string | null };
